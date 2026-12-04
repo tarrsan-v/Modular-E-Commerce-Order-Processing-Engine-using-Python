@@ -1,3 +1,6 @@
+**THIS IS AN UNIVERSITY PROJECT MADE FOR ACADEMIC PURPOSE**
+
+
 # Modular E-Commerce & Order Processing Engine
 
 A full-stack Python (FastAPI) application demonstrating **10 Gang of Four (GoF) Design Patterns** and **MVC Architecture** across all 7 modules of the Software Design Patterns syllabus.
