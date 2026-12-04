@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Design Patterns E-Commerce Demo</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 20px; background: #f8fafc; color: #1e293b; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        h2 { margin-top: 0; font-size: 1.1rem; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+        button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; margin-top: 8px; font-size: 0.9rem; }
+        button:hover { opacity: 0.92; }
+        button.secondary { background: #64748b; }
+        button.success { background: #16a34a; }
+        button.sm { padding: 4px 10px; font-size: 0.8rem; margin-top: 0; }
+        input[type="text"], select { width: 100%; padding: 8px; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+        .log-box { background: #0f172a; color: #38bdf8; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 0.9rem; min-height: 110px; line-height: 1.5; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 0.78rem; font-weight: bold; background: #dbeafe; color: #1e40af; }
+        .badge.DELIVERED { background: #dcfce7; color: #166534; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f1f5f9; color: #475569; }
+    </style>
+</head>
+<body>
+    <h1>Modular E-Commerce Engine (Design Patterns Live Demo)</h1>
+    <div class="grid">
+        <div class="card">
+            <h2>1. Product & Decorator (Module 3) + Command (Module 5)</h2>
+            <select id="prodSelect">
+                <option value="Mechanical Keyboard|3000">Mechanical Keyboard (₹3000)</option>
+                <option value="Wireless Mouse|1500">Wireless Mouse (₹1500)</option>
+                <option value="Gaming Monitor|25000">Gaming Monitor (₹25000)</option>
+                <option value="Luxury Workstation|120000">Luxury Workstation (₹120000 - Triggers Fraud Alert)</option>
+            </select>
+            <label><input type="checkbox" id="giftWrap"> + Gift Wrap Decorator (₹50)</label><br>
+            <label><input type="checkbox" id="expressShip"> + Express Shipping Decorator (₹120)</label><br>
+            <button onclick="addItem()">Add to Cart (Execute Command)</button>
+            <button class="secondary" onclick="undoCart()">Undo Last (Command Undo)</button>
+            <ul id="cartList"></ul>
+        </div>
+
+        <div class="card">
+            <h2>2. Builder, Strategy & Facade Checkout (Modules 2, 4, 6)</h2>
+            <input type="text" id="custName" placeholder="Customer Name (e.g., Aarav)" value="Aarav">
+            <label><input type="checkbox" id="festive"> Apply Festive 10% Discount (Strategy Pattern)</label><br>
+            <button class="success" onclick="placeOrder()">Place Order via Facade</button>
+            <p style="font-size:0.85rem; color:#64748b; margin-top:12px;">
+                Checkout triggers: <b>Factory</b> (User) &rarr; <b>Builder</b> (Order) &rarr; <b>Chain</b> (Stock &amp; Fraud) &rarr; <b>Strategy</b> (Discount) &rarr; <b>Adapter</b> (Razorpay) &rarr; <b>State &amp; Observer</b>.
+            </p>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+        <h2>3. Live Pattern Execution Logs</h2>
+        <div class="log-box" id="logs">Waiting for actions...</div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+        <h2>4. Order History & State Machine Tracker (Module 6: State + Observer)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Decorated Items</th>
+                    <th>Total Paid</th>
+                    <th>Current State</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="ordersTable">
+                <tr><td colspan="6" style="color:#64748b; text-align:center;">No orders placed yet.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        function renderCart(items) {
+            const ul = document.getElementById('cartList');
+            ul.innerHTML = items.map(i => `<li>${i.desc} &mdash; <b>₹${i.cost}</b></li>`).join('');
+        }
+
+        async function refreshOrders() {
+            const res = await fetch('/api/orders');
+            const data = await res.json();
+            const tbody = document.getElementById('ordersTable');
+            if (!data.orders.length) return;
+            tbody.innerHTML = data.orders.map(o => `
+                <tr>
+                    <td><b>${o.id}</b></td>
+                    <td>${o.customer}</td>
+                    <td>${o.items}</td>
+                    <td><b>₹${o.total}</b></td>
+                    <td><span class="badge ${o.status}">${o.status}</span></td>
+                    <td>
+                        ${o.status !== 'DELIVERED'
+                            ? `<button class="sm" onclick="advanceOrder('${o.id}')">Advance State &rarr;</button>`
+                            : `<span style="color:#16a34a; font-size:0.85rem;">Completed</span>`}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function addItem() {
+            const [name, price] = document.getElementById('prodSelect').value.split('|');
+            const res = await fetch('/api/cart/add', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    name, price: parseFloat(price),
+                    gift_wrap: document.getElementById('giftWrap').checked,
+                    express_shipping: document.getElementById('expressShip').checked
+                })
+            });
+            const data = await res.json();
+            renderCart(data.cart);
+        }
+
+        async function undoCart() {
+            const res = await fetch('/api/cart/undo', { method: 'POST' });
+            const data = await res.json();
+            renderCart(data.cart);
+        }
+
+        async function placeOrder() {
+            const res = await fetch('/api/checkout', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    customer_name: document.getElementById('custName').value,
+                    festive_discount: document.getElementById('festive').checked
+                })
+            });
+            const data = await res.json();
+            document.getElementById('logs').innerHTML = data.logs.join('<br>');
+            if (data.success) {
+                renderCart([]);
+                refreshOrders();
+            }
+        }
+
+        async function advanceOrder(orderId) {
+            const res = await fetch(`/api/orders/${orderId}/advance`, { method: 'POST' });
+            const data = await res.json();
+            document.getElementById('logs').innerHTML = data.logs.join('<br>');
+            refreshOrders();
+        }
+
+        refreshOrders();
+    </script>
+</body>
+</html>
