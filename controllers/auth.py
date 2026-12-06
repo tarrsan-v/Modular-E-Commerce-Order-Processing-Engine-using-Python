@@ -1,5 +1,4 @@
 import os
-import re
 from typing import Annotated
 
 import jwt
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from db.database import get_db
 from db.models import UserRecord
-from services.security import create_access_token, hash_password, verify_password
+from services.security import ACCESS_TOKEN_MINUTES, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 bearer = HTTPBearer(auto_error=False)
@@ -60,9 +59,12 @@ def get_current_user(
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(request: RegisterRequest, db: Annotated[Session, Depends(get_db)]):
     email = request.email.lower()
+    full_name = request.full_name.strip()
+    if len(full_name) < 2:
+        raise HTTPException(status_code=422, detail="Full name must contain at least two non-space characters")
     user = UserRecord(
         email=email,
-        full_name=request.full_name.strip(),
+        full_name=full_name,
         hashed_password=hash_password(request.password),
         role="customer",
     )
@@ -82,7 +84,11 @@ def login(request: LoginRequest, db: Annotated[Session, Depends(get_db)]):
     if user is None or not verify_password(request.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(user.id, user.role)
-    return {"access_token": token, "token_type": "bearer", "expires_in": 1800}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": ACCESS_TOKEN_MINUTES * 60,
+    }
 
 
 @router.get("/me", response_model=UserResponse)
