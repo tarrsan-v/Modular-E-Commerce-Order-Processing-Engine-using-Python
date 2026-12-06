@@ -5,7 +5,6 @@ import jwt
 from pwdlib import PasswordHash
 
 password_hash = PasswordHash.recommended()
-JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
 
@@ -19,7 +18,9 @@ def verify_password(password: str, hashed_password: str) -> bool:
 
 
 def create_access_token(user_id: int, role: str) -> str:
-    if not JWT_SECRET:
+    # Read the secret at request time so environment configuration is not frozen at import.
+    secret = os.getenv("JWT_SECRET")
+    if not secret:
         raise RuntimeError("JWT_SECRET must be set before issuing access tokens")
     now = datetime.now(timezone.utc)
     payload = {
@@ -28,4 +29,4 @@ def create_access_token(user_id: int, role: str) -> str:
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_MINUTES),
     }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
